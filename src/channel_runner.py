@@ -315,6 +315,33 @@ def _run_short_only(channel, video, slot, run_id, dry_run, result):
         result["error"] = "Download failed"
         return
 
+    # Claude supervises the pick (owner 2026-12-19): an advert or a clip that would clearly do badly
+    # is skipped (the next candidate is tried); with no Claude at all nothing is uploaded this run.
+    if not dry_run and channel.get("ai_longform_metadata"):
+        from . import ai_metadata
+        try:
+            verdict = ai_metadata.judge(local_file, video.get("title") or "", channel_id,
+                                        niche=channel.get("ai_niche"), skip_rules=channel.get("ai_skip_rules"))
+        except ai_metadata.ClaudeUnavailable as exc:
+            logger.error("[%s] Claude unavailable (API key and subscription) - nothing uploaded: %s",
+                         channel_id, exc)
+            cleanup_download(local_file)
+            db.finish_run(run_id, "failed", error_message="Claude unavailable")
+            result["status"] = "failed"
+            result["error"] = "Claude unavailable - no upload without AI supervision"
+            return
+        if verdict["is_ad"] or not verdict["worth_uploading"]:
+            reason = ("advert (Claude)" if verdict["is_ad"]
+                      else f"Claude: not worth uploading - {verdict['why'][:150]}")
+            logger.info("[%s] skipping %s: %s", channel_id, video["id"], reason)
+            db.mark_skipped(channel_id, video, reason=reason, format_type="short")
+            cleanup_download(local_file)
+            db.finish_run(run_id, "skipped")
+            result["status"] = "failed"
+            result["error"] = reason
+            result["retry_next_candidate"] = True
+            return
+
     short = is_short_video(
         duration=video.get("duration"),
         width=video.get("width"),

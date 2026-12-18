@@ -87,7 +87,8 @@ def main():
     ap.add_argument("--backfill", type=int, default=0)
     ap.add_argument("--video", default="", help="one YouTube id (re-made even if done)")
     a = ap.parse_args()
-    if not (os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("VERTEX_API_KEY")):
+    if not ((os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))
+            and os.environ.get("VERTEX_API_KEY")):
         print("thumbnails: API keys missing - skipped")
         return 0
 

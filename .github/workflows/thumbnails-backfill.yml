@@ -31,7 +31,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
-      - run: pip install -r requirements.txt
+      - run: |
+          pip install -r requirements.txt
+          # Claude subscription fallback (owner 2026-12-19)
+          npm install -g @anthropic-ai/claude-code >/dev/null 2>&1 && claude --version || echo "claude cli not installed"
       - name: ffmpeg
         run: sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null 2>&1 || true; ffmpeg -version | head -1
       - name: Restore credentials & tokens
@@ -48,6 +51,7 @@ jobs:
       - name: Make and set thumbnails
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
           VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}

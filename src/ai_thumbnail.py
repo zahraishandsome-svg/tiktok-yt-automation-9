@@ -24,10 +24,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import anthropic
 from PIL import Image, ImageChops, ImageStat
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent))
+from src import claude_call  # noqa: E402
 N_FRAMES = 12
 
 SCHEMA = {
@@ -174,7 +175,6 @@ def frames(video: Path, outdir: Path):
 
 
 def plan(fr, caption: str, lang: str, avoid=None, style=None) -> dict:
-    client = anthropic.Anthropic()
     system, schema = SYSTEM, SCHEMA
     if style in STYLES:
         system = SYSTEM + "\n" + STYLES[style]["notes"]
@@ -191,20 +191,8 @@ def plan(fr, caption: str, lang: str, avoid=None, style=None) -> dict:
     if avoid:
         content.append({"type": "text", "text": "Hooks this channel already used (write a DIFFERENT one, "
                         "never repeat or closely copy these): " + " / ".join(avoid)})
-    resp = client.messages.create(
-        model="claude-opus-5-5",
-        max_tokens=16000,
-        system=system,
-        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
-        messages=[{"role": "user", "content": content}],
-    )
-    if resp.stop_reason == "refusal":
-        raise SystemExit("Claude declined this video")
-    text = next(b.text for b in resp.content if b.type == "text")
-    u = resp.usage
-    cost = u.input_tokens * 4e-6 + u.output_tokens * 20e-6
-    print(f"claude: {u.input_tokens} in / {u.output_tokens} out tokens ~ ${cost:.3f}")
-    p = json.loads(text)
+    # API key first, then the Claude subscription (owner 2026-12-19); raises when neither works
+    p = claude_call.structured(system, content, schema, model="claude-opus-5-5", max_tokens=16000)
     p["_lang"], p["_style"] = lang, style
     return p
 
@@ -341,11 +329,7 @@ def review(candidate: Image.Image, p: dict, fr) -> dict:
                  "place, extra people. Ignore light, colour, angle, blur, crop and the headline itself. The same "
                  "kind of item in a slightly different arrangement is fine. [] if none.\n"
                  f"What happens in the video: {p.get('what_happens', '')}"}]
-    resp = anthropic.Anthropic().messages.create(
-        model="claude-opus-5-5", max_tokens=4000,
-        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": CHECK_SCHEMA}},
-        messages=[{"role": "user", "content": content}])
-    return json.loads(next(b.text for b in resp.content if b.type == "text"))
+    return claude_call.structured("", content, CHECK_SCHEMA, model="claude-opus-5-5", max_tokens=4000)
 
 
 def tone(img: Image.Image, side: str = "left", style=None) -> dict:
