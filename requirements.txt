@@ -1,3 +1,4 @@
+-c constraints.txt
 # Core
 yt-dlp>=2026.8.19
 # Browser-impersonation backend for yt-dlp — required so TikTok serves a parseable

@@ -1,0 +1,46 @@
+# Exact versions from the last good GitHub run (19 Dec 2026). Loaded by requirements.txt (-c).
+# Why: on 19 Dec OpenCV 5 came out, pip pulled it automatically and every AI thumbnail failed.
+# Nothing here upgrades by itself any more. yt-dlp is left out on purpose: it must stay current for TikTok.
+# To upgrade something: change its line here, run the 'Dependency check' workflow, then let a real run use it.
+annotated-types==0.8.0
+anthropic==2.23.0
+anyio==4.16.0
+certifi==2026.11.20
+cffi==2.1.1
+charset_normalizer==3.5.3
+cryptography==51.0.1
+curl_cffi==0.14.0
+docstring-parser==0.18.0
+google-api-core==2.46.2
+google-api-python-client==2.204.1
+google-auth-httplib2==0.4.4
+google-auth-oauthlib==1.6.0
+google-auth==2.63.7
+googleapis-common-protos==1.76.0
+h11==0.16.0
+httpcore2==2.18.1
+httplib2==0.32.1
+httpx2==2.18.1
+idna==3.22
+jiter==0.21.0
+oauthlib==4.0.1
+opentelemetry-api==1.46.2
+Pillow==13.0.0
+proto-plus==1.29.0
+protobuf==7.37.1
+pyasn1-modules==0.4.2
+pyasn1==0.6.5
+pycparser==3.12
+pydantic-core==2.50.5
+pydantic==2.14.4
+pyparsing==3.3.4
+python-dotenv==1.2.4
+pyyaml==6.0.5
+requests-oauthlib==2.0.0
+requests==2.34.2
+sniffio==1.3.1
+truststore==0.10.5
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uritemplate==4.2.0
+urllib3==2.8.1

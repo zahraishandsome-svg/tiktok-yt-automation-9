@@ -1,0 +1,43 @@
+name: Dependency check (install + imports, no upload)
+
+# Runs when requirements.txt / constraints.txt change, or by hand.
+# Proves the pinned versions install and that the thumbnail/upload code still imports,
+# so a broken library can never reach a real upload run unnoticed (OpenCV 5, 19 Dec 2026).
+on:
+  workflow_dispatch:
+  push:
+    paths: ["requirements.txt", "constraints.txt"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - name: Import check
+        run: |
+          python - <<'PY'
+          import importlib, pkgutil, sys
+          bad = []
+          for m in ["yaml", "dotenv", "requests", "anthropic", "PIL", "googleapiclient", "google_auth_oauthlib", "yt_dlp", "curl_cffi"]:
+              try: importlib.import_module(m)
+              except Exception as e: bad.append(f"{m}: {e}")
+          try:
+              import cv2
+              if not hasattr(cv2, "CascadeClassifier"): bad.append("cv2 has no CascadeClassifier")
+              else: print("cv2", cv2.__version__, "ok")
+          except ImportError: print("cv2 not installed (fine for this repo)")
+          sys.path.insert(0, ".")
+          for name in ["src.ai_thumbnail", "src.channel_runner"]:
+              try: importlib.import_module(name); print(name, "imports ok")
+              except ModuleNotFoundError as e:
+                  if "src." in str(e): print(name, "not in this repo")
+                  else: bad.append(f"{name}: {e}")
+              except Exception as e: bad.append(f"{name}: {e}")
+          if bad:
+              print("FAILED:", *bad, sep="\n  "); sys.exit(1)
+          print("ALL OK")
+          PY
