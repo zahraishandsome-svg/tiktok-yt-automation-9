@@ -68,6 +68,7 @@ def upload_video(
     description_footer: str = "",
     publish_at: Optional[str] = None,
     dry_run: bool = False,
+    force_private: bool = False,
 ) -> Optional[str]:
     """
     Upload a video to YouTube.
@@ -103,11 +104,13 @@ def upload_video(
             "categoryId": category_id,
         },
         "status": {
-            "privacyStatus": "private" if publish_at else "public",
+            # force_private: long video on a channel that cannot set custom thumbnails yet
+            # (not phone-verified) stays Private until the owner verifies (owner 19 Dec 2026)
+            "privacyStatus": "private" if (publish_at or force_private) else "public",
             "selfDeclaredMadeForKids": False,
         },
     }
-    if publish_at:
+    if publish_at and not force_private:
         body["status"]["publishAt"] = publish_at
         logger.info("Video will go Public at: %s", publish_at)
 

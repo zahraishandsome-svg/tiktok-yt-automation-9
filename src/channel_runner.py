@@ -1221,6 +1221,13 @@ def _upload_video(channel: Dict[str, Any], video: Dict[str, Any],
             long_clip = False
         if long_clip:
             title_override, description_override = _longform_metadata(channel, video, local_file, dry_run)
+    # owner 19 Dec 2026: a long video without our thumbnail must not go Public. Channels whose custom
+    # thumbnails are blocked (not phone-verified) have custom_thumbnails: false -> long uploads stay Private.
+    try:
+        is_long = (not is_short) or (get_video_duration(local_file) or 0) > 180
+    except Exception:  # noqa: BLE001
+        is_long = not is_short
+    hold_private = bool(is_long and channel.get("custom_thumbnails") is False)
     yt_id = upload_video(
         youtube_client=youtube,
         video_path=local_file,
@@ -1232,7 +1239,11 @@ def _upload_video(channel: Dict[str, Any], video: Dict[str, Any],
         description_footer=channel.get("description_footer", ""),
         publish_at=_get_publish_at(channel, slot),
         dry_run=dry_run,
+        force_private=hold_private,
     )
+    if hold_private and yt_id:
+        logger.info("[%s] %s uploaded PRIVATE: channel cannot set custom thumbnails yet (custom_thumbnails: false)",
+                    channel["id"], yt_id)
     if yt_id and not dry_run:
         # what this upload is made of, for reposts and later lookups (owner 2026-11-12)
         from . import catalog
