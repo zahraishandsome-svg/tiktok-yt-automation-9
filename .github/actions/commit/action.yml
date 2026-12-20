@@ -1,0 +1,22 @@
+name: commit-data
+description: Commit the channel DB, word files and Shorts ledgers back to main (retries on a race)
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        python -c "import sqlite3,os; p='data/channel_9.db'; os.path.exists(p) and print('WAL', sqlite3.connect(p).execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone())"
+        rm -rf /tmp/keep && mkdir -p /tmp/keep
+        for f in data/channel_9.db; do [ -f "$f" ] && cp "$f" /tmp/keep/; done
+        [ -d data/words ] && cp -r data/words /tmp/keep/words
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        for i in 1 2 3; do
+          git fetch -q origin main && git reset -q --hard origin/main
+          for f in /tmp/keep/*; do [ -f "$f" ] && cp "$f" data/; done
+          [ -d /tmp/keep/words ] && mkdir -p data/words && cp /tmp/keep/words/* data/words/ 2>/dev/null
+          git add -f data/channel_9.db 2>/dev/null
+          if git diff --staged --quiet; then echo "no data changes"; break; fi
+          git commit -q -m "chore: update channel_9 data [skip ci]" && git push -q origin main && echo "data pushed" && break
+          sleep 5
+        done

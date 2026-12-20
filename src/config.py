@@ -68,7 +68,8 @@ def _validate_channel(ch: Dict[str, Any]) -> Dict[str, Any]:
     ch.setdefault("longform_title_suffix", "")
 
     # Validate upload_mode
-    valid_modes = {"short_only", "dual", "longform_only", "split", "trim_dual", "tiered_split", "popular_split"}
+    valid_modes = {"short_only", "dual", "longform_only", "split", "trim_dual", "tiered_split", "popular_split",
+                   "viral_long_short", "long_alternate"}
     if ch["upload_mode"] not in valid_modes:
         raise ValueError(
             f"Channel '{ch['id']}': upload_mode must be one of "

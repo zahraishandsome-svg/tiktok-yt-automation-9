@@ -1,7 +1,7 @@
 """
 TikTok scraping and downloading via yt-dlp.
 Watermark removal is handled by preferring the 'download_addr' format over 'play_addr'.
-Never raises — returns None on failure so channel_runner can decide retry logic.
+Never raises â€” returns None on failure so channel_runner can decide retry logic.
 """
 
 import logging
@@ -19,27 +19,27 @@ logger = logging.getLogger(__name__)
 # Format selector that picks the clean (non-watermarked) stream.
 #
 # yt-dlp TikTok extractor exposes two format families:
-#   format_id^=play     → play_addr / play_addr_h264 / play_addr_bytevc1 / play
-#                          These are the raw stream URLs — NO watermark.
-#   format_id^=download → download_addr / download
-#                          These are TikTok's "Save Video" URLs — explicitly
+#   format_id^=play     â†’ play_addr / play_addr_h264 / play_addr_bytevc1 / play
+#                          These are the raw stream URLs â€” NO watermark.
+#   format_id^=download â†’ download_addr / download
+#                          These are TikTok's "Save Video" URLs â€” explicitly
 #                          labeled 'watermarked' in yt-dlp and given preference: -2.
 #
 # Root cause of historical watermark bug: the old selector used format_id^=download
 # which yt-dlp EXPLICITLY marks as watermarked (format_note='watermarked', pref=-2).
 # Japanese channels were unaffected because their creators have TikTok downloads
-# disabled → no 'download' format exists for them → selector fell through to
-# best[ext=mp4] → picked 'play' (clean). Western creators (Raven, Aivanna) have
-# downloads enabled → 'download' format was found first → watermarked.
+# disabled â†’ no 'download' format exists for them â†’ selector fell through to
+# best[ext=mp4] â†’ picked 'play' (clean). Western creators (Raven, Aivanna) have
+# downloads enabled â†’ 'download' format was found first â†’ watermarked.
 #
 # Fix: always prefer format_id^=play. Falls back to best[ext=mp4] (which also
 # picks play over download due to play's higher preference score).
 #
 # Priority order:
 #   1. Clean video-only + separate audio (ideal, merges via ffmpeg)
-#   2. Clean combined mp4 (audio+video — used when no separate audio stream)
+#   2. Clean combined mp4 (audio+video â€” used when no separate audio stream)
 #   3. Any clean combined format (non-mp4 fallback)
-#   4. Best mp4 (no explicit filter — play still wins via preference score)
+#   4. Best mp4 (no explicit filter â€” play still wins via preference score)
 #   5. Absolute fallback
 # EVERY fallback requires vcodec!=none. Without that, a TikTok photo/slideshow
 # post (which has only an audio track, and is sometimes served under a /video/
@@ -77,20 +77,23 @@ _PROFILE_BATCH = 150         # default fetch limit — covers a whole profile, s
 
 
 def get_profile_videos(tiktok_username: str,
-                       end: Optional[int] = _PROFILE_BATCH) -> Optional[List[Dict[str, Any]]]:
+                       end: Optional[int] = _PROFILE_BATCH,
+                       secuid: Optional[str] = None) -> Optional[List[Dict[str, Any]]]:
     """
     Fetch video metadata from a public TikTok profile.
     Returns:
       - List of video dicts sorted newest-first on success (may be empty if no videos)
       - None if the profile could not be fetched after all retries (network/TikTok error)
-        — callers must treat None as an alert-worthy failure, not just "no content"
-    Does NOT download — just lists metadata.
+        â€” callers must treat None as an alert-worthy failure, not just "no content"
+    Does NOT download â€” just lists metadata.
 
     Args:
       end: Stop after this many videos (newest-first). Pass None to fetch all.
-           Defaults to _PROFILE_BATCH (50) — callers fall back to None when needed.
+           Defaults to _PROFILE_BATCH (50) â€” callers fall back to None when needed.
     """
-    url = f"https://www.tiktok.com/@{tiktok_username}"
+    # A profile with embedding disabled cannot be listed by handle ("Unable to extract
+    # secondary user ID"); yt-dlp lists it by its secUid instead (channels.yaml tiktok_secuid).
+    url = f"tiktokuser:{secuid}" if secuid else f"https://www.tiktok.com/@{tiktok_username}"
     ydl_opts = {
         "quiet": True,
         "no_warnings": True,
@@ -122,9 +125,9 @@ def get_profile_videos(tiktok_username: str,
             break
         except Exception as exc:
             # Safety net: if impersonation itself is the problem, disable it and
-            # retry immediately — impersonation must never be the cause of a miss.
+            # retry immediately â€” impersonation must never be the cause of a miss.
             if _is_impersonate_error(exc) and ydl_opts.pop("impersonate", None) is not None:
-                logger.warning("Impersonation failed for @%s — retrying without it",
+                logger.warning("Impersonation failed for @%s â€” retrying without it",
                                tiktok_username)
                 continue
             if attempt < _FETCH_RETRIES:
@@ -136,15 +139,15 @@ def get_profile_videos(tiktok_username: str,
                 time.sleep(wait)
             else:
                 logger.error(
-                    "TikTok fetch failed for @%s after %d attempts — profile may be "
+                    "TikTok fetch failed for @%s after %d attempts â€” profile may be "
                     "blocked or unreachable: %s",
                     tiktok_username, _FETCH_RETRIES, exc,
                 )
-                return None   # ← distinct from empty profile
+                return None   # â† distinct from empty profile
 
     if not info or "entries" not in info:
-        logger.warning("No entries returned for @%s — profile is empty or private", tiktok_username)
-        return []   # ← accessible but empty
+        logger.warning("No entries returned for @%s â€” profile is empty or private", tiktok_username)
+        return []   # â† accessible but empty
 
     videos = []
     photo_skipped = 0
@@ -153,7 +156,7 @@ def get_profile_videos(tiktok_username: str,
             continue
         url = entry.get("url") or entry.get("webpage_url") or ""
         # TikTok photo/slideshow posts use a /photo/ URL and have NO downloadable video
-        # stream — yt-dlp errors on them ("Unexpected response from webpage request").
+        # stream â€” yt-dlp errors on them ("Unexpected response from webpage request").
         # Drop them at the source so they never get selected, jam a slot, or burn
         # retries. Applies to every channel automatically.
         if "/photo/" in url:
@@ -171,7 +174,7 @@ def get_profile_videos(tiktok_username: str,
             "height": entry.get("height"),
         })
 
-    # Newest first — this is the posting priority order
+    # Newest first â€” this is the posting priority order
     videos.sort(key=lambda v: v.get("timestamp") or 0, reverse=True)
     if photo_skipped:
         logger.info("Skipped %d photo/slideshow post(s) on @%s (not downloadable as video)",
@@ -371,19 +374,19 @@ def _resolve_impersonate_target():
     Return a concrete, AVAILABLE ImpersonateTarget (prefer Chrome), or None.
 
     We enumerate the targets yt-dlp actually has registered for the installed
-    curl_cffi backend instead of guessing a name like "chrome" — guessing fails
+    curl_cffi backend instead of guessing a name like "chrome" â€” guessing fails
     hard at request time with 'Impersonate target X is not available' when the
     backend exposes only versioned names (e.g. chrome136). If curl_cffi is the
-    wrong version (yt-dlp only supports 0.5.10 / 0.10.x–0.14.x) the registered
+    wrong version (yt-dlp only supports 0.5.10 / 0.10.xâ€“0.14.x) the registered
     list is empty and we return None so callers run without impersonation rather
-    than crashing. Result is cached — enumeration builds a throwaway YoutubeDL.
+    than crashing. Result is cached â€” enumeration builds a throwaway YoutubeDL.
     """
     global _IMPERSONATE_TARGET
     if _IMPERSONATE_TARGET != "unset":
         return _IMPERSONATE_TARGET
     target = None
     try:
-        import curl_cffi  # noqa: F401 — presence check for the impersonation backend
+        import curl_cffi  # noqa: F401 â€” presence check for the impersonation backend
         with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
             available = [t for (t, _rh) in ydl._get_available_impersonate_targets()]
         if available:
@@ -421,3 +424,76 @@ def _clean_title(title: str) -> str:
     """Strip common TikTok junk from titles before storing."""
     # TikTok sometimes sets title to the username or a hashtag dump; keep as-is.
     return title.strip()
+
+
+# ── 1080p download (AYA, owner rule 13 Nov 2026: best quality, original 9:16) ────────────
+# TikTok offers 1080p only as bytevc1 (HEVC) VIDEO-ONLY; the h264 720p rendition carries the
+# audio. Download both and mux them without re-encoding (-c copy, hvc1 tag) -> 1080x1920 file.
+_HQ_VIDEO_FORMAT = "bestvideo[format_id^=bytevc1_1080p]/best[format_id^=bytevc1_1080p]"
+_HQ_AUDIO_FORMAT = ("best[format_id^=h264_720p][vcodec!=none]/best[format_id^=h264][vcodec!=none]"
+                    "/best[format_id^=play][vcodec!=none]")
+
+
+def _ydl_get(video_url: str, fmt: str, outtmpl: str) -> Optional[Path]:
+    opts = {"format": fmt, "outtmpl": outtmpl, "quiet": True, "no_warnings": True,
+            "retries": 3, "fragment_retries": 5, "socket_timeout": 30, "geo_bypass": True}
+    _inject_cookies(opts)
+    _inject_impersonate(opts)
+    last = None
+    for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(video_url, download=True)
+            if info:
+                path = Path(ydl.prepare_filename(info))
+                if path.exists() and path.stat().st_size > 0:
+                    return path
+                for p in Path(outtmpl).parent.glob(Path(outtmpl).name.replace("%(ext)s", "*")):
+                    if p.stat().st_size > 0:
+                        return p
+            return None
+        except yt_dlp.utils.DownloadError as exc:
+            last = exc
+            if "Requested format is not available" in str(exc):
+                raise
+            if _is_impersonate_error(exc) and opts.pop("impersonate", None) is not None:
+                continue
+            time.sleep(_DOWNLOAD_RETRY_WAIT * attempt)
+    logger.warning("download failed after %d attempts: %s", _DOWNLOAD_ATTEMPTS, last)
+    return None
+
+
+def download_video_hq(video_url: str, video_id: str, output_dir: Path):
+    """Return (path, note). note = "1080" on success, "no_1080" when TikTok has no 1080p
+    rendition (yet), "failed" when the HQ path broke (caller falls back to download_video)."""
+    import subprocess
+    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        v = _ydl_get(video_url, _HQ_VIDEO_FORMAT, str(output_dir / f"{video_id}_v.%(ext)s"))
+    except yt_dlp.utils.DownloadError:
+        return None, "no_1080"
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[%s] 1080p video track failed: %s", video_id, exc)
+        return None, "failed"
+    if v is None:
+        return None, "failed"
+    try:
+        a = _ydl_get(video_url, _HQ_AUDIO_FORMAT, str(output_dir / f"{video_id}_a.%(ext)s"))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[%s] audio track failed: %s", video_id, exc)
+        a = None
+    if a is None:
+        v.unlink(missing_ok=True)
+        return None, "failed"
+    out = output_dir / f"{video_id}.mp4"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(v), "-i", str(a), "-map", "0:v:0",
+                        "-map", "1:a:0", "-c", "copy", "-tag:v", "hvc1", "-movflags", "+faststart",
+                        str(out)], capture_output=True, text=True)
+    v.unlink(missing_ok=True)
+    a.unlink(missing_ok=True)
+    if r.returncode != 0 or not out.exists() or _has_audio_stream(out) is False:
+        logger.warning("[%s] 1080p mux failed: %s", video_id, (r.stderr or "")[-300:])
+        out.unlink(missing_ok=True)
+        return None, "failed"
+    logger.info("[%s] Downloaded 1080p (HEVC + AAC mux): %.1f MB", video_id, out.stat().st_size / 1_048_576)
+    return out, "1080"

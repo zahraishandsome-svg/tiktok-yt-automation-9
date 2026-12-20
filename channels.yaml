@@ -1,38 +1,64 @@
 # TikTok to YouTube Channel Pairs
 #
-# ch9 — onboarded 2026-07-26. Own repo + own GCP project under seamonshazel@gmail.com
-# (standard policy: every channel fully de-correlated).
+# ch9 - onboarded 2026-07-26 (Pati). Own repo + own GCP project under seamonshazel@gmail.com.
+# Owner 2026-12-21: Pati stopped performing (last 30 d median 2.2K) -> the channel is REBRANDED to the German
+# creator Angie Kira (TikTok @angiekiraa). Code ported from repo -15 (viral picks + Claude check/title).
 
 channels:
   - id: channel_9
-    tiktok_username: "pati1902"
-    youtube_channel_name: "Pati"
+    tiktok_username: "angiekiraa"
+    youtube_channel_name: "Angie Kira"
     # The Google account that owns this YouTube channel (owns hazel-media-tools).
     owner_email: "seamonshazel@gmail.com"
-    # No fixed_title — the TikTok caption is used as the YouTube title.
     google_credentials_file: "credentials/channel_9_client_secret.json"
     oauth_token_file: "tokens/channel_9_token.json"
     videos_per_day: 2
     description_footer: ""
     default_tags:
-      - pati1902
-      - viral
-      - trending
+      - angie kira
+      - lustig
+      - comedy
+      - deutsch
     youtube_category_id: "22"
-    enabled: true
-    # Long uploads get a Claude-written title + description in this language (owner 2026-11-12, long only)
+    # OFF until the YouTube channel is rebranded and Pati's old videos are Private (needs the owner's sign-in).
+    enabled: false
+    # Claude writes the title in German (Shorts too)
     ai_longform_metadata: German
+    # owner 2026-12-21: "shorts ka sirf title kafi hota hai description ki zrorat ni" - description stays EMPTY
+    shorts_title_only: true
     max_retry_days: 7
     shorts_max_seconds: 180
-    upload_mode: popular_split
-    # Slot 1 = newest unposted TikTok. Slot 2 = most-VIEWED unposted TikTok
-    # (across the whole profile). Both upload as Shorts.
-    max_download_candidates: 20
-    # Caption dedup: before uploading, skip any TikTok whose caption already exists
-    # among ALL videos on the YouTube channel (catches manual uploads).
-    # 2 videos were uploaded manually (the two most-viewed TikToks) — dedup skips them.
+    # 2 Shorts a day. Recent viral first (last 30 days, >= 200K views, newest first); when none is left the
+    # all-time most viewed above 150K. Adverts dropped by caption words + Claude.
+    upload_mode: viral_long_short
+    viral:
+      slot_kinds: {1: short, 2: short}
+      recent_days: 30
+      short_min_views: 200000
+      floor_views: 150000
+      short_min_seconds: 6
+    # German sponsored posts: "Anzeige", "Werbung", codes, shop websites
+    ad_words: "anzeige|werbung|rabatt|gutschein|\\bcode\\b|\\.de\\b|\\.com\\b|website|kooperation|\\bshop\\b"
+    ad_promo_codes: true
+    source_catalog: data/source_catalog_angiekiraa.json
+    max_download_candidates: 6
+    ai_niche: >-
+      Angie Kira: a German woman in her early 20s (TikTok @angiekiraa). Her clips: going out with her friends,
+      club and party moments, house parties ("Hausi"), outfit checks, dancing to 90s/2000s club songs, funny
+      storytimes she tells to camera in German, everyday Gen Z chaos. Audience: young German speakers (DACH).
+      A clip is worth uploading only when it is RELATABLE or funny for them and has a hook in the first 2-3
+      seconds and a clear payoff. TITLE: in German (an English phrase is fine only if her clip is in English),
+      written the way she or a real German Gen Z creator would post it: casual, mostly lowercase, the real
+      moment from the clip, e.g. "wenn die nachbarin bei der hausi klingelt 😭", "jede freundesgruppe hat
+      diese eine person", then 1 emoji at most and 1-2 hashtags (#lustig #freunde #party #relatable ...) and
+      #shorts, under 100 characters. Never sound AI-written: no hype words, no "X: Y" titles, no clickbait
+      CAPS. The description is not used for Shorts (leave it short).
+    ai_skip_rules: >-
+      a sponsored post or product promo ("Anzeige", "Werbung", a brand deal, a website or discount code); a
+      clip that needs context (part 2, an answer to a comment, a stitch or reply to another video, a
+      livestream cut); politics or religion; a sad or heavy topic; a clip where nothing happens
+    repost_fallback: false
     youtube_uploads_playlist: "UU3w37lLqcUThOqCkSZ32cNw"
-    # German-language content — timed for a German (CEST, UTC+2) audience.
     slot_publish_times_utc:
-      1: "17:00"   # PUBLIC at 7 PM CEST (10 PM PKT) — German prime time
-      2: "19:00"   # PUBLIC at 9 PM CEST (12 AM PKT) — German prime time
+      1: "17:00"   # 18:00 CET - German prime time (cron-job.org fires the workflow then)
+      2: "19:00"   # 20:00 CET

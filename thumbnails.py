@@ -87,9 +87,9 @@ def main():
     ap.add_argument("--backfill", type=int, default=0)
     ap.add_argument("--video", default="", help="one YouTube id (re-made even if done)")
     a = ap.parse_args()
-    if not ((os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))
-            and os.environ.get("VERTEX_API_KEY")):
-        print("thumbnails: API keys missing - skipped")
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")) \
+            or not os.environ.get("VERTEX_API_KEY"):
+        print("thumbnails: no Claude access (API key / subscription) or no Vertex key - skipped")
         return 0
 
     from googleapiclient.http import MediaFileUpload
@@ -174,7 +174,9 @@ def main():
                     print(f"thumbnails: YouTube fallback failed for {vid}: {str(exc)[:150]}")
             if not src:
                 raise RuntimeError("video could not be downloaded from TikTok or YouTube")
-            fr = at.frames(Path(src), work / "frames")
+            style = channel.get("thumbnail_style")   # per-niche look (e.g. street_food for ch1)
+            fr = at.frames(Path(src), work / "frames", n=channel.get("thumbnail_frames"),
+                           faces=4 if at.STYLES.get(style, {}).get("collage") else 0)
             recent = [x[0] for x in con.execute(
                 "SELECT hook FROM thumbnails WHERE channel_id=? AND hook IS NOT NULL "
                 "ORDER BY made_at DESC LIMIT 60", (a.channel,))] + seed_hooks[-60:]
@@ -183,8 +185,14 @@ def main():
                                              a.channel, r["tiktok_video_id"])
             if yt_title:   # the thumbnail text must not just repeat the video's title
                 recent = recent + [yt_title]
-            plan = at.plan(fr, r["tiktok_title"] or "", a.lang, avoid=recent)
-            base, how = at.build_base(plan, fr)
+            caption = r["tiktok_title"] or ""
+            wf = ROOT / "data" / "words" / f"w_{r['tiktok_video_id']}.json"
+            if wf.exists():   # her own words (saved by the upload) keep the sub-line true
+                from src import transcribe
+                caption += ("\nVideo title: " + (yt_title or "") + "\nWhat she says (auto transcript):\n"
+                            + transcribe.text(json.loads(wf.read_text(encoding="utf-8")))[:6000])
+            plan = at.plan(fr, caption, a.lang, avoid=recent, style=style)
+            base, how = at.build_base(plan, fr, style=style)
             thumb = at.add_text(base.copy(), plan.get("hook_lines") or [plan["hook_text"]],
                                 plan["text_side"], plan["accent_color"])
             out = work / "thumb.jpg"
