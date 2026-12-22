@@ -19,6 +19,7 @@ jobs:
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
+        with: {ref: main}      # a queued run must start from the newest data, not from the commit it was queued at (double upload, 22 Dec 2026)
       - uses: ./.github/actions/setup
         with:
           client_secret: ${{ secrets.CHANNEL_9_CLIENT_SECRET }}
