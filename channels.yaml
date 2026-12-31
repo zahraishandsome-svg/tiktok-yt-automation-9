@@ -1,6 +1,6 @@
 # TikTok to YouTube Channel Pairs
 #
-# ch9 - onboarded 2026-07-26 (Pati). Own repo + own GCP project under seamonshazel@gmail.com.
+# ch9 - onboarded 2026-07-26 (Pati). Own repo + own GCP project.
 # Owner 2026-12-21: Pati stopped performing (last 30 d median 2.2K) -> the channel is REBRANDED to the German
 # creator Angie Kira (TikTok @angiekiraa). Code ported from repo -15 (viral picks + Claude check/title).
 
@@ -9,7 +9,6 @@ channels:
     tiktok_username: "angiekiraa"
     youtube_channel_name: "Angie Kira"
     # The Google account that owns this YouTube channel (owns hazel-media-tools).
-    owner_email: "seamonshazel@gmail.com"
     google_credentials_file: "credentials/channel_9_client_secret.json"
     oauth_token_file: "tokens/channel_9_token.json"
     videos_per_day: 2
